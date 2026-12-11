@@ -1,178 +1,114 @@
-# Mac OS X
+# New Mac setup
 
-## Prerequisites
+Restore guide for a new (possibly managed) Mac. The actual files (`Brewfile`, `.zshrc`, `install.sh`) live in [dotfiles](https://github.com/schnetzi/dotfiles). This guide only says what to do and in which order.
 
-```sh
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/master/install.sh)"
-```
+Order matters. Most steps need **no admin**. Steps marked (IT) are done by IT or via Self Service.
 
-## ZSH
+## 0. Before the old Mac is wiped
 
-```sh
-brew install zsh
-chsh -s /usr/local/bin/zsh
-```
+- [ ] Secrets and SSH keys are in the password manager (work and private separately)
+- [ ] GPG signing key is exported and stored encrypted
+- [ ] Config files without secrets are in the shared work drive
+- [ ] Local databases are dumped
+- [ ] Browsers are signed in (sync), extensions are listed
 
-## ohmyzsh
+## 1. IT / Self Service
 
-```sh
-sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
-```
+- [ ] (IT) Homebrew in `/opt/homebrew`, owned by me, plus Xcode Command Line Tools
+- [ ] (IT) Rosetta 2, only needed for amd64-only images
+- [ ] (IT) Docker Desktop, Xcode, VPN client, other managed apps
+- [ ] (IT) Admin access concept confirmed (sudo or time-boxed admin)
 
-## GitHub
+If IT does not install Homebrew, follow [brew.sh](https://brew.sh).
 
-```sh
-ssh-keygen -t rsa -b 4096 -C "schnetzi@users.noreply.github.com"
-pbcopy < ~/.ssh/id_rsa.pub
-ssh-keyscan -H github.com >> ~/.ssh/known_hosts
-```
-
-Add ssh-key to SSH-Keys on GitHub-website.
-
-## Setup git
-
-Copy `.gitconfig` from [dotfiles](https://github.com/schnetzi/dotfiles) or configure it yourself like that.
+## 2. Dotfiles and tools
 
 ```sh
-git config --global user.email "schnetzi@users.noreply.github.com"
-git config --global user.name "schnetzi"
+git clone https://github.com/schnetzi/dotfiles ~/projects/dotfiles
 ```
-
-## nvm
 
 ```sh
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.35.3/install.sh | bash
+cd ~/projects/dotfiles && ./install.sh
 ```
 
-Add the following to `.zshrc`
+`install.sh` needs no sudo and is safe to re-run. It:
 
-```
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
-```
+- runs `brew bundle` (CLI tools and Herd). If Homebrew is missing it skips this, so install brew first and re-run.
+- symlinks the dotfiles. Existing real files, like the default `.zshrc`, are moved to `*.bak`.
+- installs oh-my-zsh without touching the synced `.zshrc`.
+- creates `~/.gitconfig.local` from `.gitconfig.local.example`.
 
-To install the latest version run this
+macOS already ships zsh, so no `chsh` is needed. Open a new terminal afterwards.
+
+Edit `~/.gitconfig.local` and set your email and signing key. Machine-specific shell config goes in the untracked `~/.zshrc.local` and `~/.zprofile.local`.
+
+## 3. Keys
+
+- `~/.ssh`: restore from the password manager, or use its SSH agent. To create a new key:
 
 ```sh
-nvm install node
+ssh-keygen -t ed25519 -C "<comment>"
 ```
 
-## phpbrew
+Always set a passphrase. Add the public key on GitHub.
 
-### Preparation
-Prepare for installation
+- GPG (`gnupg` and `pinentry-mac` come from the Brewfile):
 
 ```sh
-xcode-select --install
+gpg --import <exported key>
 ```
-
-Basic PHP system dependencies
-```sh
-brew install \
-    autoconf \
-    bzip2 \
-    curl \
-    freetype2 \
-    jpeg \
-    libiconv \
-    libpng \
-    libxml2 \
-    mhash \
-    mcrypt \
-    pcre \
-    postgresql \
-    redis \
-    zlib
-```
-
-### Installation
-See [installation instructions](https://github.com/phpbrew/phpbrew#installation) of phpbrew
-
-### php
-
-Install php via phpbrew
-```sh
-phpbrew install 7 \
-    +default \
-    +intl=shared,$(brew --prefix icu4c) \
-    +mysql \
-    +pgsql \
-    +sqlite \
-    +cgi
-    +fpm
-    +openssl="$(brew --prefix openssl)" \
-    +bz2="$(brew --prefix bzip2)" \
-    +curl="$(brew --prefix curl)" \
-    +iconv="$(brew --prefix libiconv)" \
-    +zlib="$(brew --prefix zlib)"
-```
-
-Install missing extensions
-```
-phpbrew ext install libsodium
-phpbrew ext install zlib
-phpbrew ext install xdebug
-```
-
-Check for `php -v` if libsodium could be installed correctly.  
-Trick was to copy the `sodium.so` to `libsodium.so`
-
-### XDebug
-
-A good configuration reference for Xdebug is:
-
-```
-# ~/.phpbrew/php/php-<version>/var/db/xdebug.ini
-zend_extension=xdebug.so
-
-xdebug.mode=debug
-xdebug.remote_enable=1
-xdebug.remote_autostart=1
-xdebug.start_with_request=yes
-
-xdebug.max_nesting_level=512
-```
-
-## composer
 
 ```sh
-php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
-php composer-setup.php
-mv composer.phar /usr/local/bin/composer
-php -r "unlink('composer-setup.php');"
+gpg --edit-key <id> trust
 ```
 
-Add the following to your `.zshrc`:
-
-```
-# Add composer to your path variable
-export PATH="~/.composer/vendor/bin:$PATH"
-```
-
-## Laravel valet
+- Verify:
 
 ```sh
-composer global require laravel/valet
-valet install
+ssh -T git@github.com
 ```
 
-## MySQL
+## 4. Node and PHP
+
+Herd (installed by the Brewfile) provides Node, PHP and Composer. There is no nvm and no phpbrew. Open Herd once and finish its setup.
+
+## 5. Local PHP sites
+
+Add the project folders in Herd's settings. Per site:
 
 ```sh
-brew install mysql
-brew services start mysql
-mysql_secure_installation
+cd ~/projects/<project> && herd link && herd secure
 ```
 
-To login type the following and then enter your password.
+Set the PHP version per site in Herd (or `herd isolate 8.4`).
+
+## 6. Projects
+
+Clone the repos into `~/projects`. Secrets come from the secrets manager (Doppler is in the Brewfile), never from the repo.
 
 ```sh
-mysql -u root -p
+git clone git@github.com:<org>/<repo>.git ~/projects/<repo>
 ```
 
-To make the login available for Larave run the following MySQL command
+## 7. Databases
 
-```sql
-ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY 'root';
-```
+Start DBngin (or the database containers) and restore the dumps from step 0.
+
+## 8. Verify
+
+- [ ] `git commit` is signed
+- [ ] `ssh` to a staging host works
+- [ ] `https://<project>.test` loads
+- [ ] The test suite of a project runs
+
+## Where things live
+
+| What | Where |
+|---|---|
+| Keys and tokens | Password manager |
+| Work configs (ssh config, site notes) | Shared work drive |
+| This guide and dotfiles | GitHub |
+
+## Never put in this repo
+
+Work email, company hostnames or server names, API tokens, `.zsh_history`, private keys, passwords.

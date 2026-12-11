@@ -1,130 +1,107 @@
-# Ubuntu
+# Ubuntu (also used inside WSL)
 
-## Prerequisites
+Restore guide for an Ubuntu LTS machine or a WSL Ubuntu. Files live in [dotfiles](https://github.com/schnetzi/dotfiles). Its `install.sh` is written for macOS (Homebrew, `/opt/homebrew` paths), so on Linux link the files by hand, see step 4.
+
+## 1. System
 
 ```sh
-sudo apt-get update
-sudo apt upgrade
+sudo apt update && sudo apt upgrade -y
 ```
 
-## ZSH
-
 ```sh
-sudo apt install -y zsh
-sudo apt-get install -y powerline fonts-powerline
-chsh -s $(which zsh)
+sudo apt install -y git curl unzip zsh vim gnupg build-essential
 ```
 
-logout and login
-
-## ohmyzsh
+## 2. zsh and Oh My Zsh
 
 ```sh
-sudo apt install -y git-all
+chsh -s "$(which zsh)"
+```
+
+Log out and in again (not needed in WSL, just open a new terminal). Then:
+
+```sh
 sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
 ```
 
-## vim
+The default `robbyrussell` theme needs no special fonts.
+
+## 3. Keys
 
 ```sh
-sudo apt remove -y vim-tiny
-sudo apt update
-sudo apt install -y vim
+ssh-keygen -t ed25519 -C "<comment>"
 ```
 
-## GitHub
+Always set a passphrase. Add the public key on GitHub, then verify:
 
 ```sh
-ssh-keygen -t rsa -b 4096 -C "schnetzi@users.noreply.github.com"
-cat ~/.ssh/id_rsa.pub
-ssh-keyscan -H github.com >> ~/.ssh/known_hosts
+cat ~/.ssh/id_ed25519.pub
 ```
-
-Add ssh-key to SSH-Keys on GitHub-website.
-
-## Setup git
-
-Copy `.gitconfig` from dotfiles or configure it yourself like that.
 
 ```sh
-git config --global user.email "schnetzi@users.noreply.github.com"
-git config --global user.name "schnetzi"
+ssh -T git@github.com
 ```
 
-## nvm
+For commit signing, import your GPG key (`gpg --import <exported key>`) and set `signingkey` in `~/.gitconfig.local`. The dotfiles `.zshrc` already exports `GPG_TTY`.
+
+## 4. Dotfiles
 
 ```sh
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.35.3/install.sh | bash
+git clone https://github.com/schnetzi/dotfiles ~/projects/dotfiles
 ```
 
-Add the following to .zshrc
-
-```
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
-```
-
-To install the latest version run this
+Link what is useful on Linux. Existing files are replaced, so back them up first.
 
 ```sh
-nvm install node
+cd ~/projects/dotfiles && ln -sf "$PWD/.zshrc" "$PWD/.aliases" "$PWD/.gitconfig" "$PWD/.gitignore_global" "$PWD/.vimrc" ~/
 ```
 
-## php
+- `.aliases` has macOS-only entries (`localip` uses `ipconfig`). Remove or adjust them.
+- `.zshrc` sources `~/.zshrc.local` if present: keep machine-specific lines there.
+- `.gitconfig` includes `~/.gitconfig.local`. Create it from `.gitconfig.local.example` and set your email and signing key. Change the `gpg.program` path to `/usr/bin/gpg`.
+
+## 5. Node
+
+Take the current version from the [nvm releases](https://github.com/nvm-sh/nvm/releases).
 
 ```sh
-sudo add-apt-repository ppa:ondrej/php
-sudo apt-get update
-sudo apt-get install -y php7.3 libapache2-mod-php7.3 mcrypt php7.3-mysql php7.3-mbstring php7.3-gettext php7.3-xml php7.3-json php7.3-curl php7.3-zip php7.3-common
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/<latest>/install.sh | bash
 ```
-
-## composer
-
-### Prerequisites
 
 ```sh
-sudo apt install -y curl php-cli php-mbstring git unzip
+nvm install --lts && nvm alias default 'lts/*'
 ```
 
-### Download and install
+## 6. PHP and Composer
+
+[php.new](https://php.new) installs PHP, Composer and the Laravel installer for the current user, without sudo for the tools themselves.
 
 ```sh
-cd ~
-curl -sS https://getcomposer.org/installer -o composer-setup.php
-sudo php composer-setup.php --install-dir=/usr/local/bin --filename=composer
+/bin/bash -c "$(curl -fsSL https://php.new/install/linux)"
 ```
 
-## mySQL
+Alternative with system packages from the [Ondřej Surý PPA](https://launchpad.net/~ondrej/+archive/ubuntu/php):
 
 ```sh
-sudo apt install -y mysql-server
-sudo mysql_secure_installation
+sudo add-apt-repository ppa:ondrej/php && sudo apt update
 ```
-
-Set password for db root user and follow the steps.
 
 ```sh
-sudo mysql
+sudo apt install -y php8.4-cli php8.4-mbstring php8.4-xml php8.4-curl php8.4-zip php8.4-mysql php8.4-intl composer
 ```
 
-```sql
-ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY 'root';
-FLUSH PRIVILEGES;
-exit
+## 7. Databases and services
+
+Run databases in containers instead of installing them on the host. Install Docker from the [official instructions](https://docs.docker.com/engine/install/ubuntu/), then:
+
+```sh
+docker run -d --name mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=<dev password> -v mysql-data:/var/lib/mysql mysql:8
 ```
 
-### Laravel
+Use a throwaway dev password and never reuse a real one.
 
-Make Laravel compatible with mysql 8
+## 8. Verify
 
-```sql
-ALTER USER 'localivery'@'localhost' IDENTIFIED WITH mysql_native_password BY 'localivery';
-```
-
-Localivery
-
-```sql
-CREATE USER 'localivery'@'localhost' IDENTIFIED BY 'password';
-GRANT ALL PRIVILEGES ON *.* TO 'localivery'@'localhost' WITH GRANT OPTION;
-```
+- [ ] `ssh -T git@github.com` works
+- [ ] `git commit` is signed
+- [ ] `node -v`, `php -v` and `composer -V` print versions
