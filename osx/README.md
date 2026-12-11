@@ -1,5 +1,7 @@
 # New Mac setup
 
+_Last verified: 2026-12-11 (read through, not run on a fresh machine)._
+
 Restore guide for a new (possibly managed) Mac. The actual files (`Brewfile`, `.zshrc`, `install.sh`) live in [dotfiles](https://github.com/schnetzi/dotfiles). This guide only says what to do and in which order.
 
 Order matters. Most steps need **no admin**. Steps marked (IT) are done by IT or via Self Service.
@@ -109,6 +111,4 @@ Start DBngin (or the database containers) and restore the dumps from step 0.
 | Work configs (ssh config, site notes) | Shared work drive |
 | This guide and dotfiles | GitHub |
 
-## Never put in this repo
-
-Work email, company hostnames or server names, API tokens, `.zsh_history`, private keys, passwords.
+See the root README for what never goes into this repo.

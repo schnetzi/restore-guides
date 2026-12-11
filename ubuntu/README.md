@@ -1,6 +1,15 @@
 # Ubuntu (also used inside WSL)
 
+_Last verified: 2026-12-11 (read through, not run on a fresh machine)._
+
 Restore guide for an Ubuntu LTS machine or a WSL Ubuntu. Files live in [dotfiles](https://github.com/schnetzi/dotfiles). Its `install.sh` is written for macOS (Homebrew, `/opt/homebrew` paths), so on Linux link the files by hand, see step 4.
+
+## 0. Before the old machine is wiped
+
+- [ ] SSH and GPG keys are in the password manager
+- [ ] Unpushed work and stashes are pushed (`git status` in every project)
+- [ ] Local databases are dumped (container volumes are not backed up by themselves)
+- [ ] `~/.zshrc.local` and `~/.gitconfig.local` are saved (they are not in git)
 
 ## 1. System
 
@@ -14,15 +23,15 @@ sudo apt install -y git curl unzip zsh vim gnupg build-essential
 
 ## 2. zsh and Oh My Zsh
 
-```sh
-chsh -s "$(which zsh)"
-```
-
-Log out and in again (not needed in WSL, just open a new terminal). Then:
+The installer offers to make zsh the default shell, so no separate `chsh` is needed. Answer yes.
 
 ```sh
 sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
 ```
+
+Log out and in again (not needed in WSL, just open a new terminal).
+
+The `curl | sh` and `curl | bash` installs in this guide run remote code. They come from the official projects, but open the URL and read the script first if you are unsure.
 
 The default `robbyrussell` theme needs no special fonts.
 
@@ -50,10 +59,10 @@ For commit signing, import your GPG key (`gpg --import <exported key>`) and set 
 git clone https://github.com/schnetzi/dotfiles ~/projects/dotfiles
 ```
 
-Link what is useful on Linux. Existing files are replaced, so back them up first.
+Link what is useful on Linux. `-b` keeps a backup (`*~`) of every file it replaces.
 
 ```sh
-cd ~/projects/dotfiles && ln -sf "$PWD/.zshrc" "$PWD/.aliases" "$PWD/.gitconfig" "$PWD/.gitignore_global" "$PWD/.vimrc" ~/
+cd ~/projects/dotfiles && ln -sbf "$PWD/.zshrc" "$PWD/.aliases" "$PWD/.gitconfig" "$PWD/.gitignore_global" "$PWD/.vimrc" ~/
 ```
 
 - `.aliases` has macOS-only entries (`localip` uses `ipconfig`). Remove or adjust them.
@@ -62,11 +71,26 @@ cd ~/projects/dotfiles && ln -sf "$PWD/.zshrc" "$PWD/.aliases" "$PWD/.gitconfig"
 
 ## 5. Node
 
-Take the current version from the [nvm releases](https://github.com/nvm-sh/nvm/releases).
+Look up the newest tag on the [nvm releases](https://github.com/nvm-sh/nvm/releases) page and put it in `NVM_VERSION`. The dotfiles `.zshrc` does not load nvm (on macOS Herd handles Node). `PROFILE=/dev/null` stops the installer from appending to `~/.zshrc`, which is a symlink into the dotfiles repo.
 
 ```sh
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/<latest>/install.sh | bash
+NVM_VERSION=<latest, e.g. v0.40.3>
 ```
+
+```sh
+curl -o- "https://raw.githubusercontent.com/nvm-sh/nvm/$NVM_VERSION/install.sh" | PROFILE=/dev/null bash
+```
+
+Then add the loader to the untracked `~/.zshrc.local`:
+
+```sh
+cat >> ~/.zshrc.local <<'EOF'
+export NVM_DIR="$HOME/.nvm"
+[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+EOF
+```
+
+Open a new terminal, then:
 
 ```sh
 nvm install --lts && nvm alias default 'lts/*'
@@ -80,7 +104,7 @@ nvm install --lts && nvm alias default 'lts/*'
 /bin/bash -c "$(curl -fsSL https://php.new/install/linux)"
 ```
 
-Alternative with system packages from the [Ondřej Surý PPA](https://launchpad.net/~ondrej/+archive/ubuntu/php):
+Alternative with system packages from the [Ondřej Surý PPA](https://launchpad.net/~ondrej/+archive/ubuntu/php). The version below (8.4) goes stale: check the PPA for the current one and replace it.
 
 ```sh
 sudo add-apt-repository ppa:ondrej/php && sudo apt update
